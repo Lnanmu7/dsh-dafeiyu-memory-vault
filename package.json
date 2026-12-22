@@ -1,0 +1,62 @@
+{
+  "name": "dsh-dafeiyu-memory-vault",
+  "version": "1.0.0",
+  "description": "大肥鱼记忆库：给 DeepSeek Harness / DSH Go 的可检索长期记忆插件，带零依赖会话导入器、核心记忆、追加式新记忆与隐私边界。",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./vault-core": "./lib/vault-core.js",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "dsh-dafeiyu-memory-vault-import": "bin/import-session.mjs"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "bin",
+    "cordis.patch.yml",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "prepack": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=24.9.0",
+    "dsh": ">=0.3.0-rc.2 <0.4.0-0"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-go",
+    "dsh-plugin",
+    "deepseek-harness",
+    "memory",
+    "memory-vault",
+    "rag",
+    "local-first",
+    "dafeiyu"
+  ],
+  "author": "Dafeiyu contributors",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lnanmu7/dsh-dafeiyu-memory-vault.git"
+  },
+  "homepage": "https://github.com/Lnanmu7/dsh-dafeiyu-memory-vault#readme",
+  "bugs": {
+    "url": "https://github.com/Lnanmu7/dsh-dafeiyu-memory-vault/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
