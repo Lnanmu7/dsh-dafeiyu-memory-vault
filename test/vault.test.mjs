@@ -106,6 +106,73 @@ test('force rebuild preserves previous vault as a backup', () => {
   assert.ok(fs.existsSync(path.join(out, 'manifest.json')))
 })
 
+function assertWellFormed(s) {
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i)
+    if (c >= 0xD800 && c <= 0xDBFF) {
+      const next = s.charCodeAt(i + 1)
+      assert.ok(next >= 0xDC00 && next <= 0xDFFF, `unpaired high surrogate at ${i}`)
+      i++
+    } else {
+      assert.ok(!(c >= 0xDC00 && c <= 0xDFFF), `unpaired low surrogate at ${i}`)
+    }
+  }
+}
+
+test('regression: search snippets never split emoji surrogate pairs at either boundary', () => {
+  const dir = path.join(temp, 'boundary-vault')
+  fs.mkdirSync(path.join(dir, 'index'), { recursive: true })
+  // Hit at index 90 -> snippet window starts 0 and ends at 320, where an emoji straddles the old cut.
+  const endBoundary = 'a'.repeat(90) + '边界' + 'b'.repeat(227) + '😀' + '结束'
+  // Hit at index 220 -> window starts at 130, which is the low half of an earlier emoji.
+  const startBoundary = 'a'.repeat(129) + '😀' + 'b'.repeat(89) + '边界' + '🙂尾巴'
+  // Also exercise compact()'s own limit with a long run of astral characters.
+  const dense = '边界' + '🐳'.repeat(250)
+  const rows = [endBoundary, startBoundary, dense].map((text, i) => ({ id: 'm' + (i + 1), ts: '2026-12-23T00:00:00+08:00', date: '2026-12-23', time: '00:00:00', role: 'assistant', channel: 'test', text }))
+  fs.writeFileSync(path.join(dir, 'index', 'entries.jsonl'), rows.map(r => JSON.stringify(r)).join('\n') + '\n')
+  const vault = createVault(dir)
+  const result = vault.search({ query: '边界', limit: 3 })
+  assert.equal(result.total, 3)
+  assertWellFormed(result.text)
+  assert.match(result.text, /😀/)
+  assert.match(result.text, /🙂/)
+  assert.match(result.text, /🐳/)
+  assert.doesNotThrow(() => JSON.parse(JSON.stringify(result)))
+})
+
+test('regression: read windows never split emoji at start or end', () => {
+  const dir = path.join(temp, 'read-boundary-vault')
+  fs.mkdirSync(path.join(dir, 'days'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'days', '2026-12-23.md'), 'a'.repeat(10) + '😀' + 'b'.repeat(600))
+  fs.writeFileSync(path.join(dir, 'days', '2026-12-24.md'), 'a'.repeat(499) + '😀' + 'b'.repeat(600))
+  const vault = createVault(dir)
+  const atStart = vault.read({ target: '2026-12-23', offset: 11, maxChars: 500 })
+  assert.ok(atStart.text.startsWith('# 2026-12-23\n\n😀'))
+  assertWellFormed(atStart.text)
+  const atEnd = vault.read({ target: '2026-12-24', offset: 0, maxChars: 500 })
+  assert.ok(atEnd.text.startsWith('# 2026-12-24\n\n' + 'a'.repeat(499) + '😀'))
+  assertWellFormed(atEnd.text)
+  assert.match(atEnd.text, /offset=501/)
+})
+
+test('regression: malformed legacy or imported surrogates are healed to U+FFFD', () => {
+  const dir = path.join(temp, 'heal-vault')
+  fs.mkdirSync(path.join(dir, 'index'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'index', 'entries.jsonl'), '{"id":"m1","ts":"2026-12-23T00:00:00+08:00","date":"2026-12-23","time":"00:00:00","role":"assistant","channel":"test","text":"旧记录独字符 \\ud83d 已修复，后面有正常表情 😀"}\n')
+  const vault = createVault(dir)
+  const found = vault.search({ query: '旧记录', limit: 1 })
+  assertWellFormed(found.text)
+  assert.match(found.text, /�/)
+  assert.match(found.text, /😀/)
+  const rawInput = path.join(temp, 'surrogate-source.jsonl')
+  fs.writeFileSync(rawInput, line(header) + line({ type: 'user/message', time: T0, data: { source: { kind: 'user' }, content: [{ type: 'text', text: '导入前有坏代理 ' + String.fromCharCode(0xD83D) + ' 和好表情 😀' }] } }))
+  const parsed = readSessionWords(rawInput)
+  assert.equal(parsed.entries.length, 1)
+  assertWellFormed(parsed.entries[0].text)
+  assert.match(parsed.entries[0].text, /�/)
+  assert.match(parsed.entries[0].text, /😀/)
+})
+
 test('bad CLI input returns non-zero and help is available', () => {
   const bin = path.join(packageRoot, 'bin', 'import-session.mjs')
   const help = spawnSync(process.execPath, [bin, '--help'], { encoding: 'utf8' })

@@ -2,6 +2,19 @@
 
 All notable changes are documented here. The format follows Keep a Changelog and Semantic Versioning.
 
+## [1.0.1] - 2026-12-23
+
+### Fixed
+
+- **Critical UTF-16 boundary bug:** occurrence-based search snippets could truncate between the two UTF-16 code units of an emoji or other astral Unicode character. That lone high surrogate was then persisted as a tool result; later model requests serialized the history as invalid JSON and failed with `INVALID_REQUEST: unexpected end of hex escape`.
+- Snippets and `memory_vault_read` windows now adjust both start and end boundaries to include complete surrogate pairs. Compact summaries and `memory_vault_remember` normalize output with `String.prototype.toWellFormed()`.
+- Existing vault rows containing malformed legacy surrogates are healed to U+FFFD on load. The importer normalizes source strings to well-formed UTF-16 before writing any index or diary.
+
+### Tests
+
+- Added explicit regressions for emoji straddling both snippet boundaries, dense astral-character compaction, read-window start/end splits, malformed legacy index rows and malformed imported source. Suite: 8/8 passing.
+- Reproduced the original query against the real private vault: fixed search returned 27 well-formed hits with zero lone surrogates and passed JSON round-trip plus 516 read-boundary checks.
+
 ## [1.0.0] - 2026-12-23
 
 ### Added

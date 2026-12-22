@@ -9,7 +9,9 @@ import { fileURLToPath } from 'node:url'
 import { defaultVaultDir } from '../lib/vault-core.js'
 
 const TZ_OFFSET_MS = 8 * 3600 * 1000 // Asia/Shanghai, no DST
-const clean = (s) => String(s ?? '').replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').trim()
+// Snapshots may contain lone surrogates from older truncated tool outputs.
+// Normalize to well-formed UTF-16 on import so every stored/output string is safe.
+const clean = (s) => String(s ?? '').toWellFormed().replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').trim()
 const shifted = (ms) => new Date(Number(ms) + TZ_OFFSET_MS)
 const dateOf = (ms) => shifted(ms).toISOString().slice(0, 10)
 const timeOf = (ms) => shifted(ms).toISOString().slice(11, 19)

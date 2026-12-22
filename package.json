@@ -1,6 +1,6 @@
 {
   "name": "dsh-dafeiyu-memory-vault",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "大肥鱼记忆库：给 DeepSeek Harness / DSH Go 的可检索长期记忆插件，带零依赖会话导入器、核心记忆、追加式新记忆与隐私边界。",
   "type": "module",
   "main": "index.js",
